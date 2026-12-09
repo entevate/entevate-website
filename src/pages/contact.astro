@@ -391,16 +391,30 @@ const jsonLd = JSON.stringify({
 
         if (!isValid) return;
 
-        // Submit to HubSpot
+        // Submit to HubSpot.
+        // The HubSpot form keeps First Name, Last Name, Email, Company Name
+        // ("0-2/name") and Message. Send the visitor's company as Company Name
+        // and put the chosen service in the message. Sending the service as
+        // Company Name made HubSpot name company records after the service.
+        const serviceSelect = document.getElementById("service");
+        const serviceText = serviceSelect.options[serviceSelect.selectedIndex].text;
+        const company = String(formData.get("company") || "").trim();
+        const message =
+          ["Service: " + serviceText]
+            .concat(company ? ["Company: " + company] : [])
+            .join("\n") +
+          "\n\n" +
+          formData.get("message");
         const payload = {
           fields: [
             { name: "firstname", value: formData.get("firstName") },
             { name: "lastname", value: formData.get("lastName") },
             { name: "email", value: formData.get("email") },
             { name: "phone", value: formData.get("phone") || "" },
-            { name: "company", value: formData.get("company") || "" },
-            { name: "0-2/name", value: document.getElementById("service").options[document.getElementById("service").selectedIndex].text },
-            { name: "message", value: formData.get("message") },
+            { name: "company", value: company },
+            // With no company typed, the service is still sent here, as before.
+            { name: "0-2/name", value: company || serviceText },
+            { name: "message", value: message },
           ],
           context: {
             pageUri: window.location.href,
