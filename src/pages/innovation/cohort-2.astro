@@ -1234,7 +1234,9 @@ const jsonLd = JSON.stringify([
         }
 
         const service = form.dataset.service || "AIQUI Sandbox, Phase 0 application";
+        const organization = value("organization");
         const answers: [string, string][] = [
+          ["Organization", organization],
           ["Title", value("jobTitle")],
           ["Ecosystem or region", value("ecosystem")],
           ["Organization type", value("orgType")],
@@ -1255,8 +1257,10 @@ const jsonLd = JSON.stringify([
             { name: "lastname", value: value("lastName") },
             { name: "email", value: value("email") },
             { name: "phone", value: "" },
-            { name: "company", value: value("organization") },
-            { name: "0-2/name", value: service },
+            { name: "company", value: organization },
+            // "0-2/name" is HubSpot's Company Name. Send the organization, not the
+            // service label, or HubSpot names a company record after the label.
+            { name: "0-2/name", value: organization || service },
             { name: "message", value: message },
           ],
           context: {
