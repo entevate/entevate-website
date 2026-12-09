@@ -1,0 +1,1289 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import HeaderContainer from "../../components/HeaderContainer.astro";
+import FooterContainer from "../../components/FooterContainer.astro";
+import "../../global.css";
+
+/* ─────────────────────────────────────────────────────────────────────
+   WINDOW
+   The only block to edit when a window opens, fills or closes.
+   Take every value from the Seats tab of the seat ledger
+   ("AIQUI Cohort 2: seat ledger and window tracker").
+
+   state:
+     "open"    count and closing date are shown, with the application form
+     "full"    every start is signed or reserved; the form becomes a waitlist
+     "closed"  the closing date has passed; the form becomes the list for the next window
+   ───────────────────────────────────────────────────────────────────── */
+type WindowState = "open" | "full" | "closed";
+
+const WINDOW: {
+  number: number;
+  state: WindowState;
+  starts: number;
+  startsLeft: number;
+  opens: string;
+  closes: string;
+  kickoffMonths: string[];
+  nextWindow: string;
+} = {
+  number: 1,
+  state: "open",
+  starts: 3, // "Phase 0 starts this window" on the Seats tab
+  startsLeft: 3, // "Starts left (the public count)" on the Seats tab
+  opens: "Monday, January 11, 2027",
+  closes: "Friday, February 26, 2027",
+  kickoffMonths: ["February 2027", "March 2027", "April 2027"],
+  nextWindow: "", // for example "The next window opens in April 2027." Leave empty until those dates are set.
+};
+
+/* Cohort 2 seats. Public range only; the internal cap lives in the seat ledger. */
+const SEAT_RANGE = "3 to 5";
+const SEAT_YEARS = "2027 and 2028";
+
+/* Tier names are placeholders until Jake confirms them. Change them here only. */
+const TIER_SMALL = "Scan";
+const TIER_LARGE = "Sprint";
+
+/* Set to https://www.entevate.com/p/<slug> once the offer sheet is published in the
+   Growth Engine. The link is hidden while this is empty. Never use a vercel.app link. */
+const OFFER_SHEET_URL = "";
+
+/* The application reuses the contact page's HubSpot form. The service label is what
+   tells an application apart from a contact request. To move to a dedicated HubSpot
+   form, change HUBSPOT_ENDPOINT. */
+const HUBSPOT_ENDPOINT =
+  "https://api.hsforms.com/submissions/v3/integration/submit/44191993/f16835f5-6a44-40f7-bd9f-b276c3894ba7";
+
+/* ───────────────────────────── derived ───────────────────────────── */
+
+// A window marked "open" with no starts left is shown as full, so the page can
+// never invite applications for a start that does not exist.
+const startsLeft = Math.max(0, Math.min(WINDOW.startsLeft, WINDOW.starts));
+const state: WindowState =
+  WINDOW.state === "open" && startsLeft === 0 ? "full" : WINDOW.state;
+const isOpen = state === "open";
+
+const statusLine = isOpen
+  ? `${startsLeft} of ${WINDOW.starts} Phase 0 starts left`
+  : state === "full"
+    ? `All ${WINDOW.starts} Phase 0 starts in this window are spoken for`
+    : `Applications for window ${WINDOW.number} are closed`;
+
+const statusDetail = isOpen
+  ? `Applications close ${WINDOW.closes}`
+  : state === "full"
+    ? "The waitlist is open"
+    : WINDOW.nextWindow || "Dates for the next window are being set";
+
+const formCopy = {
+  open: {
+    heading: "Apply for a Phase 0 start",
+    lead: `About five minutes. Starts go to anchors in the order they apply, and applications close ${WINDOW.closes}.`,
+    button: "Send application",
+    service: "AIQUI Sandbox, Phase 0 application",
+    successTitle: "Application received",
+    successBody:
+      "Thank you. You will hear from us within three business days to book a 30-minute fit call.",
+  },
+  full: {
+    heading: "Join the waitlist",
+    lead: `Every start in this window is signed or reserved. If one opens again before ${WINDOW.closes}, anchors on this list hear first, in the order they joined. Otherwise you are first in line for the next window.`,
+    button: "Join the waitlist",
+    service: "AIQUI Sandbox, Phase 0 waitlist",
+    successTitle: "You are on the waitlist",
+    successBody:
+      "Thank you. We will write to you if a start opens in this window, and again when the next window opens.",
+  },
+  closed: {
+    heading: "Get on the list for the next window",
+    lead: `Applications for window ${WINDOW.number} closed on ${WINDOW.closes}. ${WINDOW.nextWindow || "Dates for the next window are being set."} Leave your details and we will write to you when it opens.`,
+    button: "Join the list",
+    service: "AIQUI Sandbox, Phase 0 waitlist",
+    successTitle: "You are on the list",
+    successBody: "Thank you. We will write to you when the next window opens.",
+  },
+}[state];
+
+const tiers = [
+  {
+    name: TIER_SMALL,
+    fee: "$25,000",
+    length: "4 weeks",
+    forWhom:
+      "For an anchor with one or two use cases in mind and a decision to make about them.",
+    scope: [
+      "Up to 2 use cases, with 1 industry partner",
+      "Up to 6 stakeholder interviews",
+      "Delivered remotely",
+    ],
+    getsLabel: "You get",
+    gets: [
+      "A go or no-go brief for each use case: AI and quantum fit, technology readiness, data and security readiness, risks and expected value",
+      "A Phase 1 outline: recommended scope, budget range and timeline",
+      "A 60-minute executive readout",
+    ],
+  },
+  {
+    name: TIER_LARGE,
+    fee: "$50,000",
+    length: "6 to 8 weeks",
+    forWhom:
+      "For an anchor that needs a plan it can take to a board or to funders.",
+    scope: [
+      "Up to 5 use cases, with up to 3 industry partners",
+      "Up to 15 stakeholder interviews",
+      "Remote, plus one on-site working day with your partners",
+    ],
+    getsLabel: `You get everything in ${TIER_SMALL}, plus`,
+    gets: [
+      "An ecosystem snapshot across venture, economic and workforce development",
+      "A prioritized use-case roadmap",
+      "A full Phase 1 plan: team, budget, schedule and funding pathways",
+      "A briefing deck for your board or funders",
+    ],
+  },
+];
+
+const orgTypes = [
+  "City",
+  "State office",
+  "University",
+  "Economic development office",
+  "Ecosystem support organization",
+  "Other",
+];
+
+const title = "Cohort 2 Applications — AIQUI Innovation Sandbox — ENTEVATE";
+const description = `Cohort 2 of the AIQUI Innovation Sandbox: ${SEAT_RANGE} ecosystem seats across ${SEAT_YEARS}. Apply for a fixed-fee Phase 0 to find out which AI and quantum use cases your ecosystem should build first.`;
+
+const jsonLd = JSON.stringify([
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "Cohort 2 Applications: AIQUI Innovation Sandbox",
+    description: description,
+    url: "https://www.entevate.com/innovation/cohort-2",
+    publisher: { "@type": "Organization", name: "ENTEVATE" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.entevate.com" },
+      { "@type": "ListItem", position: 2, name: "Innovation", item: "https://www.entevate.com/innovation" },
+      { "@type": "ListItem", position: 3, name: "Cohort 2", item: "https://www.entevate.com/innovation/cohort-2" },
+    ],
+  },
+]);
+---
+
+<BaseLayout title={title} description={description} ogImage="/images/og/irm-og.png" jsonLd={jsonLd}>
+  <HeaderContainer />
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-breadcrumb">
+        <a href="/">ENTEVATE</a>
+        <span class="breadcrumb-sep">/</span>
+        <a href="/innovation">Innovation</a>
+        <span class="breadcrumb-sep">/</span>
+        <span>Cohort 2</span>
+      </div>
+      <div class="hero-eyebrow">
+        <span class="hero-eyebrow-dot"></span>
+        AIQUI&trade; Innovation Sandbox&reg; &middot; Cohort 2
+      </div>
+      <h1>
+        Find out which AI and quantum use cases your ecosystem should
+        <span class="accent">build first.</span>
+      </h1>
+      <p class="hero-sub">
+        Cohort 2 is the next cohort of ecosystems to build an AIQUI Innovation
+        Sandbox: {SEAT_RANGE} seats across {SEAT_YEARS}. A Phase 0 is how an
+        ecosystem is considered for one.
+      </p>
+      <div class={`hero-status hero-status-${state}`}>
+        <span class="hero-status-count">{statusLine}</span>
+        <span class="hero-status-divider"></span>
+        <span class="hero-status-detail">{statusDetail}</span>
+      </div>
+      <div class="hero-actions">
+        <a href="#apply" class="btn-hero">{formCopy.button === "Send application" ? "Apply for a start" : formCopy.button}</a>
+        <a href="#tiers" class="btn-hero-ghost">See what a Phase 0 includes</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- What Cohort 2 is -->
+  <section class="about">
+    <div class="container about-grid">
+      <div class="about-copy fade-up">
+        <span class="section-label">What Cohort 2 is</span>
+        <h2 class="section-title">The next ecosystems to build a Sandbox.</h2>
+        <p>
+          Cohort 1 is Connecticut. ENTEVATE worked with the State of
+          Connecticut, the City of Hartford and industry leaders to design and
+          launch the first AIQUI Innovation Sandbox there.
+          <a href="/innovation/trinity-aiqui-sandbox">Read the Trinity College case study.</a>
+        </p>
+        <p>
+          Cohort 2 is the next {SEAT_RANGE} ecosystems, entering Phase 1 across
+          {SEAT_YEARS}. Phase 1 is where a Sandbox gets built. Phase 0 comes
+          first: a short, fixed-fee engagement in which we work through your
+          use cases with you and tell you which ones are ready.
+        </p>
+        <p>
+          Applications come from ecosystem anchors: cities, state offices,
+          universities, economic development offices and ecosystem support
+          organizations.
+        </p>
+      </div>
+      <aside class="facts fade-up" style="transition-delay:0.08s;">
+        <div class="fact">
+          <div class="fact-label">Cohort 2 seats</div>
+          <div class="fact-value">{SEAT_RANGE}</div>
+          <div class="fact-note">across {SEAT_YEARS}</div>
+        </div>
+        <div class="fact">
+          <div class="fact-label">Window {WINDOW.number}</div>
+          <div class="fact-value">{isOpen ? `${startsLeft} of ${WINDOW.starts}` : state === "full" ? `0 of ${WINDOW.starts}` : "Closed"}</div>
+          <div class="fact-note">{isOpen || state === "full" ? "Phase 0 starts left" : `on ${WINDOW.closes}`}</div>
+        </div>
+        <div class="fact fact-wide">
+          <div class="fact-label">{state === "closed" ? "Next window" : "Applications close"}</div>
+          <div class="fact-date">{state === "closed" ? WINDOW.nextWindow || "Dates are being set" : WINDOW.closes}</div>
+          <div class="fact-note">
+            {state === "closed"
+              ? "Anchors on the list hear first."
+              : state === "full"
+                ? "Every start is signed or reserved. If one opens again, anchors on the waitlist hear first."
+                : "Starts go to anchors in the order they apply. Applications after the close move to the next window."}
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Tiers -->
+  <section class="tiers-section" id="tiers">
+    <div class="container">
+      <div class="tiers-head fade-up">
+        <span class="section-label">Phase 0, two ways</span>
+        <h2 class="section-title">A go or no-go on each use case, for a fixed fee.</h2>
+        <p class="section-sub">
+          You bring the use cases. You leave knowing which ones are ready to
+          build, and with a plan for Phase 1.
+        </p>
+      </div>
+      <div class="tiers">
+        {
+          tiers.map((tier, i) => (
+            <div class={`tier fade-up ${i === 1 ? "tier-large" : ""}`} style={`transition-delay:${i * 0.08}s;`}>
+              <div class="tier-name">Phase 0: {tier.name}</div>
+              <div class="tier-price">
+                {tier.fee}
+                <span>fixed fee &middot; {tier.length}</span>
+              </div>
+              <p class="tier-for">{tier.forWhom}</p>
+              <h3>Scope</h3>
+              <ul class="bullets">
+                {tier.scope.map((item) => <li>{item}</li>)}
+              </ul>
+              <h3>{tier.getsLabel}</h3>
+              <ul class="bullets">
+                {tier.gets.map((item) => <li>{item}</li>)}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+      <div class="terms fade-up">
+        <div>
+          <div class="term-title">Your fee counts toward Phase 1</div>
+          <p>The full Phase 0 fee is credited to Phase 1 if you sign the Phase 1 SOW within 60 days of your readout.</p>
+        </div>
+        <div>
+          <div class="term-title">A Cohort 2 seat is held for you</div>
+          <p>From the day you sign your Phase 0 until 60 days after your readout, one of the {SEAT_RANGE} seats is yours to take.</p>
+        </div>
+        <div>
+          <div class="term-title">Simple terms</div>
+          <p>One fixed fee. Half is due at signing and half at the readout. One on-site trip is included in the {TIER_LARGE} fee.</p>
+        </div>
+      </div>
+      {
+        OFFER_SHEET_URL && (
+          <p class="offer-link fade-up">
+            <a href={OFFER_SHEET_URL}>Open the one-page offer sheet</a> to share with your team.
+          </p>
+        )
+      }
+    </div>
+  </section>
+
+  <!-- Steps -->
+  <section class="steps-section">
+    <div class="container">
+      <div class="fade-up">
+        <span class="section-label">What happens after you apply</span>
+        <h2 class="section-title">Three steps to a signed Phase 0.</h2>
+      </div>
+      <div class="steps">
+        <div class="step fade-up">
+          <span class="step-num">1</span>
+          <div class="step-title">Apply</div>
+          <p>A short form about your ecosystem and the use cases you would bring. You hear back within three business days.</p>
+        </div>
+        <div class="step fade-up" style="transition-delay:0.08s;">
+          <span class="step-num">2</span>
+          <div class="step-title">Fit call</div>
+          <p>30 minutes, within five business days of your application. We agree on {TIER_SMALL}, {TIER_LARGE} or not yet.</p>
+        </div>
+        <div class="step fade-up" style="transition-delay:0.16s;">
+          <span class="step-num">3</span>
+          <div class="step-title">Sign and start</div>
+          <p>Your SOW arrives within two business days of the call. It holds your start for ten business days, and kickoff follows as soon as it is signed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Application / waitlist form -->
+  <section class="apply-section" id="apply">
+    <div class="apply-wrap">
+      <div class="apply-head fade-up">
+        <span class="section-label">{isOpen ? `Window ${WINDOW.number}` : "Waitlist"}</span>
+        <h2 class="section-title">{formCopy.heading}</h2>
+        <p class="section-sub">{formCopy.lead}</p>
+      </div>
+
+      <div class="apply-card fade-up" style="transition-delay:0.08s;">
+        <form
+          id="applyForm"
+          action="#"
+          method="POST"
+          novalidate
+          data-endpoint={HUBSPOT_ENDPOINT}
+          data-service={formCopy.service}
+          data-window={String(WINDOW.number)}
+        >
+          <div class="form-row">
+            <div class="form-group">
+              <label for="firstName">First Name <span class="req">*</span></label>
+              <input type="text" id="firstName" name="firstName" autocomplete="given-name" maxlength="80" required />
+            </div>
+            <div class="form-group">
+              <label for="lastName">Last Name <span class="req">*</span></label>
+              <input type="text" id="lastName" name="lastName" autocomplete="family-name" maxlength="80" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="email">Work Email <span class="req">*</span></label>
+              <input type="email" id="email" name="email" autocomplete="email" maxlength="160" required />
+            </div>
+            <div class="form-group">
+              <label for="jobTitle">Title <span class="req">*</span></label>
+              <input type="text" id="jobTitle" name="jobTitle" autocomplete="organization-title" maxlength="120" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="organization">Organization <span class="req">*</span></label>
+              <input type="text" id="organization" name="organization" autocomplete="organization" maxlength="160" required />
+            </div>
+            <div class="form-group">
+              <label for="orgType">Organization Type <span class="req">*</span></label>
+              <select id="orgType" name="orgType" required>
+                <option value="" disabled selected>Select one…</option>
+                {orgTypes.map((type) => <option value={type}>{type}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="ecosystem">Ecosystem or Region <span class="req">*</span></label>
+            <input type="text" id="ecosystem" name="ecosystem" maxlength="160" placeholder="The city, metro area or state you would anchor" required />
+          </div>
+
+          {
+            isOpen ? (
+              <>
+                <div class="form-group">
+                  <label for="useCase1">First Use Case You Would Bring <span class="req">*</span></label>
+                  <textarea id="useCase1" name="useCase1" rows="3" maxlength="1200" placeholder="The problem, who has it, and why AI or quantum might help" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="useCase2">Second Use Case (optional)</label>
+                  <textarea id="useCase2" name="useCase2" rows="3" maxlength="1200" />
+                </div>
+
+                <div class="form-group">
+                  <label for="partners">Industry Partners You Have in Mind (optional)</label>
+                  <input type="text" id="partners" name="partners" maxlength="300" placeholder="Companies that would bring a use case or help test one" />
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="tier">Which Phase 0? <span class="req">*</span></label>
+                    <select id="tier" name="tier" required>
+                      <option value="" disabled selected>Select one…</option>
+                      {tiers.map((tier) => (
+                        <option value={tier.name}>{tier.name} ({tier.fee}, {tier.length})</option>
+                      ))}
+                      <option value="Not sure yet">Not sure yet</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="preferredStart">Preferred Start <span class="req">*</span></label>
+                    <select id="preferredStart" name="preferredStart" required>
+                      <option value="" disabled selected>Select one…</option>
+                      {WINDOW.kickoffMonths.map((month) => <option value={month}>{month}</option>)}
+                      <option value="Not sure yet">Not sure yet</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="critique">What Did We Get Wrong About Your Ecosystem? (optional)</label>
+                  <textarea id="critique" name="critique" rows="3" maxlength="1200" placeholder="If you have read our Roadshow notes on your ecosystem, tell us what we missed. We would rather hear it." />
+                </div>
+              </>
+            ) : (
+              <div class="form-group">
+                <label for="useCase1">Use Cases You Have in Mind (optional)</label>
+                <textarea id="useCase1" name="useCase1" rows="3" maxlength="1200" />
+              </div>
+            )
+          }
+
+          <div style="position:absolute;left:-9999px;" aria-hidden="true">
+            <input type="text" name="website_url" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <p class="form-error" id="applyError" role="alert" hidden>
+            That did not go through. Please try again, or write to
+            <a href="mailto:hello@entevate.com">hello@entevate.com</a>.
+          </p>
+
+          <button type="submit" class="form-submit-btn">{formCopy.button}</button>
+          <p class="form-note">
+            {isOpen
+              ? "We reply to every application within three business days."
+              : "We only write to this list about Cohort 2 windows."}
+          </p>
+          <noscript>
+            <p class="form-note">This form needs JavaScript. You can also write to hello@entevate.com.</p>
+          </noscript>
+        </form>
+
+        <div class="form-success" id="applySuccess" role="status" tabindex="-1">
+          <div class="form-success-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <polyline points="20 6 9 17 4 12" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            </svg>
+          </div>
+          <h3>{formCopy.successTitle}</h3>
+          <p>{formCopy.successBody}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <FooterContainer buttonStyle={{ background: "var(--purple-dark)" }} />
+
+  <style>
+    .section-label {
+      color: var(--purple-dark) !important;
+    }
+
+    h2.section-title {
+      font-size: clamp(28px, 3.6vw, 42px);
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      line-height: 1.12;
+      margin-bottom: 16px;
+      text-wrap: balance;
+    }
+
+    .section-sub {
+      font-size: 16px;
+      color: var(--gray-mid);
+      line-height: 1.7;
+      max-width: 640px;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      background:
+        linear-gradient(
+          135deg,
+          rgba(15, 15, 30, 0.88) 0%,
+          rgba(40, 40, 70, 0.76) 50%,
+          rgba(106, 107, 158, 0.45) 100%
+        ),
+        url("/images/bt3.png") center/cover no-repeat;
+      position: relative;
+      overflow: hidden;
+      padding: 96px 48px 104px;
+      display: flex;
+      align-items: center;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      max-width: 1160px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .hero-breadcrumb {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+      margin-bottom: 24px;
+      font-weight: 500;
+    }
+
+    .hero-breadcrumb a {
+      color: rgba(255, 255, 255, 0.65);
+      transition: color var(--tr);
+    }
+
+    .hero-breadcrumb a:hover {
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .breadcrumb-sep {
+      margin: 0 8px;
+      color: rgba(255, 255, 255, 0.35);
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      background: rgba(106, 107, 158, 0.2);
+      border: 1px solid rgba(142, 144, 192, 0.45);
+      padding: 6px 16px;
+      border-radius: 100px;
+      margin-bottom: 24px;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .hero-eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6a6b9e, #8e90c0);
+      flex-shrink: 0;
+    }
+
+    .hero h1 {
+      font-size: clamp(28px, 4.6vw, 54px);
+      font-weight: 100;
+      line-height: 1.08;
+      color: var(--white);
+      margin-bottom: 20px;
+      letter-spacing: -0.03em;
+      max-width: 880px;
+      text-wrap: balance;
+    }
+
+    .hero h1 .accent {
+      background: linear-gradient(90deg, #8e90c0 0%, #b0b2d8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: 17px;
+      line-height: 1.7;
+      color: rgba(255, 255, 255, 0.78);
+      max-width: 640px;
+      margin-bottom: 28px;
+    }
+
+    .hero-status {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 12px 18px;
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      margin-bottom: 28px;
+    }
+
+    .hero-status-count {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .hero-status-divider {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .hero-status-detail {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn-hero {
+      background: var(--white);
+      color: var(--purple);
+      padding: 13px 26px;
+      border-radius: var(--radius);
+      font-weight: 700;
+      font-size: 15px;
+      transition:
+        transform var(--tr),
+        opacity var(--tr);
+    }
+
+    .btn-hero:hover {
+      transform: translateY(-1px);
+      opacity: 0.92;
+    }
+
+    .btn-hero-ghost {
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      color: var(--white);
+      padding: 12px 24px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 15px;
+      transition: border-color var(--tr);
+    }
+
+    .btn-hero-ghost:hover {
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* ── What Cohort 2 is ── */
+    .about {
+      padding: 88px 48px;
+    }
+
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 64px;
+      align-items: start;
+    }
+
+    .about-copy p {
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--gray-mid);
+      margin-bottom: 16px;
+      max-width: 600px;
+    }
+
+    .about-copy a {
+      color: var(--purple-dark);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .fact {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      background: var(--white);
+    }
+
+    .fact-wide {
+      grid-column: 1 / -1;
+      border-left: 4px solid var(--purple-dark);
+    }
+
+    .fact-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--purple-dark);
+      margin-bottom: 10px;
+    }
+
+    .fact-value {
+      font-size: 34px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+    }
+
+    .fact-date {
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .fact-note {
+      font-size: 13px;
+      color: var(--gray-mid);
+      line-height: 1.55;
+      margin-top: 6px;
+    }
+
+    /* ── Tiers ── */
+    .tiers-section {
+      padding: 88px 48px;
+      background: linear-gradient(145deg, #f1f1fa, #f8f8fd);
+    }
+
+    .tiers-head {
+      margin-bottom: 40px;
+    }
+
+    .tiers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .tier {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--purple-dark);
+      border-radius: 12px;
+      padding: 32px;
+    }
+
+    .tier-large {
+      border-top-color: var(--purple);
+    }
+
+    .tier-name {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--purple-dark);
+      margin-bottom: 12px;
+    }
+
+    .tier-price {
+      font-size: 38px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 16px;
+    }
+
+    .tier-price span {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--gray-mid);
+      letter-spacing: 0;
+      margin-left: 8px;
+      white-space: nowrap;
+    }
+
+    .tier-for {
+      font-size: 15.5px;
+      line-height: 1.6;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .tier h3 {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gray-light);
+      margin: 20px 0 10px;
+    }
+
+    ul.bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    ul.bullets li {
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--gray-mid);
+      padding-left: 18px;
+      position: relative;
+    }
+
+    ul.bullets li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 9px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--purple-dark);
+    }
+
+    .terms {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 32px;
+      margin-top: 40px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+    }
+
+    .term-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .terms p {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--gray-mid);
+    }
+
+    .offer-link {
+      margin-top: 28px;
+      font-size: 14.5px;
+      color: var(--gray-mid);
+    }
+
+    .offer-link a {
+      color: var(--purple-dark);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ── Steps ── */
+    .steps-section {
+      padding: 88px 48px;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 32px;
+      margin-top: 32px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--purple-dark);
+      color: var(--white);
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .step-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .step p {
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: var(--gray-mid);
+    }
+
+    /* ── Application form ── */
+    .apply-section {
+      padding: 88px 48px 104px;
+      background: var(--light-blue);
+      scroll-margin-top: 72px;
+    }
+
+    .tiers-section {
+      scroll-margin-top: 72px;
+    }
+
+    .apply-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .apply-head {
+      margin-bottom: 32px;
+    }
+
+    .apply-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 48px;
+      box-shadow: 0 4px 32px rgba(0, 0, 0, 0.05);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 22px;
+    }
+
+    .form-group label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--black);
+      letter-spacing: 0.03em;
+    }
+
+    .form-group label .req {
+      color: var(--orange-dark);
+      margin-left: 2px;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      font-family: var(--font);
+      font-size: 14.5px;
+      color: var(--black);
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--white);
+      outline: none;
+      transition:
+        border-color var(--tr),
+        box-shadow var(--tr);
+      width: 100%;
+    }
+
+    .form-group input::placeholder,
+    .form-group textarea::placeholder {
+      color: var(--gray-light);
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(68, 69, 97, 0.1);
+    }
+
+    .form-group .is-invalid {
+      border-color: var(--orange-dark);
+    }
+
+    .form-group select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%236B6B6B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 38px;
+      cursor: pointer;
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 96px;
+      line-height: 1.6;
+    }
+
+    .form-error {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--orange-dark);
+      background: #fdf3ee;
+      border: 1px solid #f3d3c3;
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .form-error a {
+      color: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    .form-submit-btn {
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      padding: 14px 32px;
+      border-radius: var(--radius);
+      border: none;
+      cursor: pointer;
+      background: var(--black);
+      color: var(--white);
+      transition: all var(--tr);
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    .form-submit-btn:hover {
+      background: var(--purple);
+      transform: translateY(-1px);
+    }
+
+    .form-submit-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+      transform: none;
+    }
+
+    .form-note {
+      font-size: 12px;
+      color: var(--gray-light);
+      text-align: center;
+      margin-top: 14px;
+      line-height: 1.5;
+    }
+
+    .form-success {
+      display: none;
+      text-align: center;
+      padding: 56px 24px;
+      outline: none;
+    }
+
+    .form-success-icon {
+      width: 60px;
+      height: 60px;
+      background: linear-gradient(135deg, #6a6b9e, #8e90c0);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 22px;
+    }
+
+    .form-success h3 {
+      font-size: 26px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .form-success p {
+      font-size: 15px;
+      color: var(--gray-mid);
+      line-height: 1.75;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 960px) {
+      .hero {
+        padding: 72px 24px 80px;
+      }
+
+      .about,
+      .tiers-section,
+      .steps-section,
+      .apply-section {
+        padding: 64px 24px;
+      }
+
+      .about-grid {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+
+      .tiers,
+      .terms,
+      .steps {
+        grid-template-columns: 1fr;
+      }
+
+      .terms {
+        gap: 24px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hero {
+        padding: 56px 20px 64px;
+      }
+
+      .about,
+      .tiers-section,
+      .steps-section,
+      .apply-section {
+        padding: 56px 20px;
+      }
+
+      .hero-status-divider {
+        display: none;
+      }
+
+      .apply-card {
+        padding: 28px 20px;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .tier {
+        padding: 24px;
+      }
+
+      .tier-price span {
+        display: block;
+        margin: 8px 0 0;
+      }
+    }
+  </style>
+
+  <script src="../../global.js"></script>
+  <script>
+    // Cohort 2 application / waitlist form. Posts to HubSpot the same way the
+    // contact page does: the same seven fields, with the application answers
+    // written into the message as labeled lines.
+    (function () {
+      const form = document.getElementById("applyForm") as HTMLFormElement | null;
+      const success = document.getElementById("applySuccess");
+      const errorBox = document.getElementById("applyError");
+      if (!form || !success || !errorBox) return;
+
+      type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const buttonLabel = submitBtn ? submitBtn.textContent || "" : "";
+      const loadedAt = Date.now();
+      const MIN_SUBMIT_SECONDS = 3;
+      const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      const value = (name: string): string => {
+        const el = form.elements.namedItem(name) as Field | null;
+        return el && typeof el.value === "string" ? el.value.trim() : "";
+      };
+
+      const showSuccess = () => {
+        form.style.display = "none";
+        success.style.display = "block";
+        success.focus();
+      };
+
+      const setSending = (sending: boolean) => {
+        if (!submitBtn) return;
+        submitBtn.disabled = sending;
+        submitBtn.textContent = sending ? "Sending…" : buttonLabel;
+      };
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        errorBox.hidden = true;
+        if (submitBtn && submitBtn.disabled) return;
+
+        // Bots: filled honeypot, or a submit faster than a person can type.
+        if (value("website_url") || Date.now() - loadedAt < MIN_SUBMIT_SECONDS * 1000) {
+          showSuccess();
+          return;
+        }
+
+        // Required fields, trimmed. Email must look like an email.
+        let firstInvalid: Field | null = null;
+        form.querySelectorAll<Field>("[required]").forEach((el) => {
+          const v = el.value.trim();
+          const ok = v !== "" && (el.type !== "email" || EMAIL_RE.test(v));
+          el.classList.toggle("is-invalid", !ok);
+          el.setAttribute("aria-invalid", ok ? "false" : "true");
+          if (!ok && !firstInvalid) firstInvalid = el;
+        });
+        if (firstInvalid) {
+          (firstInvalid as Field).focus();
+          return;
+        }
+
+        const service = form.dataset.service || "AIQUI Sandbox, Phase 0 application";
+        const answers: [string, string][] = [
+          ["Title", value("jobTitle")],
+          ["Ecosystem or region", value("ecosystem")],
+          ["Organization type", value("orgType")],
+          ["Phase 0 wanted", value("tier")],
+          ["Preferred start", value("preferredStart")],
+          ["Use case 1", value("useCase1")],
+          ["Use case 2", value("useCase2")],
+          ["Industry partners in mind", value("partners")],
+          ["What we got wrong about the ecosystem", value("critique")],
+        ];
+        const message = [service + " (window " + (form.dataset.window || "") + ")"]
+          .concat(answers.filter((a) => a[1] !== "").map((a) => a[0] + ": " + a[1]))
+          .join("\n");
+
+        const payload = {
+          fields: [
+            { name: "firstname", value: value("firstName") },
+            { name: "lastname", value: value("lastName") },
+            { name: "email", value: value("email") },
+            { name: "phone", value: "" },
+            { name: "company", value: value("organization") },
+            { name: "0-2/name", value: service },
+            { name: "message", value: message },
+          ],
+          context: {
+            pageUri: window.location.href,
+            pageName: document.title,
+          },
+        };
+
+        setSending(true);
+        fetch(form.dataset.endpoint || "", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+          .then(function (r) {
+            if (r.ok) {
+              showSuccess();
+            } else {
+              setSending(false);
+              errorBox.hidden = false;
+            }
+          })
+          .catch(function () {
+            setSending(false);
+            errorBox.hidden = false;
+          });
+      });
+    })();
+  </script>
+</BaseLayout>
