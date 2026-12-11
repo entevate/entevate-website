@@ -119,7 +119,7 @@ const tiers = [
     ],
     getsLabel: "You get",
     gets: [
-      "A go or no-go brief for each use case: AI and quantum fit, technology readiness, data and security readiness, risks and expected value",
+      "A go or no-go brief for each use case: AI and Quantum fit, technology readiness, data and security readiness, risks and expected value",
       "A Phase 1 outline: recommended scope, budget range and timeline",
       "A 60-minute executive readout",
     ],
@@ -137,7 +137,7 @@ const tiers = [
     ],
     getsLabel: `You get everything in ${TIER_SMALL}, plus`,
     gets: [
-      "An ecosystem snapshot across venture, economic and workforce development",
+      "An Ecosystem snapshot across venture, economic and workforce development",
       "A prioritized use-case roadmap",
       "A full Phase 1 plan: team, budget, schedule and funding pathways",
       "A briefing deck for your board or funders",
@@ -155,7 +155,7 @@ const orgTypes = [
 ];
 
 const title = "Cohort 2 Applications — AIQUI Innovation Sandbox — ENTEVATE";
-const description = `Cohort 2 of the AIQUI Innovation Sandbox: ${SEAT_RANGE} ecosystem seats across ${SEAT_YEARS}. Apply for a fixed-fee Phase 0 to find out which AI and quantum use cases your ecosystem should build first.`;
+const description = `Cohort 2 of the AIQUI Innovation Sandbox: ${SEAT_RANGE} Ecosystem seats across ${SEAT_YEARS}. Apply for a fixed-fee Phase 0 to find out which AI and Quantum use cases your Ecosystem should build first.`;
 
 const jsonLd = JSON.stringify([
   {
@@ -196,13 +196,13 @@ const jsonLd = JSON.stringify([
         AIQUI&trade; Innovation Sandbox&reg; &middot; Cohort 2
       </div>
       <h1>
-        Find out which AI and quantum use cases your ecosystem should
+        Find out which AI and Quantum use cases your Ecosystem should
         <span class="accent">build first.</span>
       </h1>
       <p class="hero-sub">
-        Cohort 2 is the next cohort of ecosystems to build an AIQUI Innovation
+        Cohort 2 is the next Cohort of Ecosystems to build an AIQUI Innovation
         Sandbox: {SEAT_RANGE} seats across {SEAT_YEARS}. A Phase 0 is how an
-        ecosystem is considered for one.
+        Ecosystem is considered for one.
       </p>
       <div class={`hero-status hero-status-${state}`}>
         <span class="hero-status-count">{statusLine}</span>
@@ -221,7 +221,7 @@ const jsonLd = JSON.stringify([
     <div class="container about-grid">
       <div class="about-copy fade-up">
         <span class="section-label">What Cohort 2 is</span>
-        <h2 class="section-title">The next ecosystems to build a Sandbox.</h2>
+        <h2 class="section-title">The next Ecosystems to build a Sandbox.</h2>
         <p>
           Cohort 1 is Connecticut. ENTEVATE worked with the State of
           Connecticut, the City of Hartford and industry leaders to design and
@@ -229,14 +229,14 @@ const jsonLd = JSON.stringify([
           <a href="/innovation/trinity-aiqui-sandbox">Read the Trinity College case study.</a>
         </p>
         <p>
-          Cohort 2 is the next {SEAT_RANGE} ecosystems, entering Phase 1 across
+          Cohort 2 is the next {SEAT_RANGE} Ecosystems, entering Phase 1 across
           {SEAT_YEARS}. Phase 1 is where a Sandbox gets built. Phase 0 comes
           first: a short, fixed-fee engagement in which we work through your
           use cases with you and tell you which ones are ready.
         </p>
         <p>
-          Applications come from ecosystem anchors: cities, state offices,
-          universities, economic development offices and ecosystem support
+          Applications come from Ecosystem anchors: cities, state offices,
+          universities, economic development offices and Ecosystem support
           organizations.
         </p>
       </div>
@@ -334,7 +334,7 @@ const jsonLd = JSON.stringify([
         <div class="step fade-up">
           <span class="step-num">1</span>
           <div class="step-title">Apply</div>
-          <p>A short form about your ecosystem and the use cases you would bring. You hear back within three business days.</p>
+          <p>A short form about your Ecosystem and the use cases you would bring. You hear back within three business days.</p>
         </div>
         <div class="step fade-up" style="transition-delay:0.08s;">
           <span class="step-num">2</span>
@@ -415,7 +415,7 @@ const jsonLd = JSON.stringify([
               <>
                 <div class="form-group">
                   <label for="useCase1">First Use Case You Would Bring <span class="req">*</span></label>
-                  <textarea id="useCase1" name="useCase1" rows="3" maxlength="1200" placeholder="The problem, who has it, and why AI or quantum might help" required />
+                  <textarea id="useCase1" name="useCase1" rows="3" maxlength="1200" placeholder="The problem, who has it, and why AI or Quantum might help" required />
                 </div>
 
                 <div class="form-group">
@@ -451,7 +451,7 @@ const jsonLd = JSON.stringify([
 
                 <div class="form-group">
                   <label for="critique">What Did We Get Wrong About Your Ecosystem? (optional)</label>
-                  <textarea id="critique" name="critique" rows="3" maxlength="1200" placeholder="If you have read our Roadshow notes on your ecosystem, tell us what we missed. We would rather hear it." />
+                  <textarea id="critique" name="critique" rows="3" maxlength="1200" placeholder="If you have read our Roadshow notes on your Ecosystem, tell us what we missed. We would rather hear it." />
                 </div>
               </>
             ) : (
@@ -1245,7 +1245,7 @@ const jsonLd = JSON.stringify([
           ["Use case 1", value("useCase1")],
           ["Use case 2", value("useCase2")],
           ["Industry partners in mind", value("partners")],
-          ["What we got wrong about the ecosystem", value("critique")],
+          ["What we got wrong about the Ecosystem", value("critique")],
         ];
         const message = [service + " (window " + (form.dataset.window || "") + ")"]
           .concat(answers.filter((a) => a[1] !== "").map((a) => a[0] + ": " + a[1]))
